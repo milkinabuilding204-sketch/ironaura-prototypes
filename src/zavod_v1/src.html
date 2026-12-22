@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>IRONAURA: прототип завода</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#120a10;color:#f6e9ee;font:15px/1.3 -apple-system,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#c{flex:1;min-height:0;width:100%;display:block;touch-action:none}
+#panel{height:182px;flex:none;background:#1d1119;border-top:1px solid #47263a;padding:8px 10px;margin-bottom:env(safe-area-inset-bottom);display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:7px;align-items:stretch;overflow-x:auto;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+button{font:inherit;color:inherit;background:#33202d;border:1px solid #5b3349;border-radius:11px;padding:0 12px;min-height:44px;white-space:nowrap;cursor:pointer}
+button.on{background:#7b2748;border-color:#ff7aa6}
+button.go{background:#c22a55;border-color:#ff7aa6;font-weight:700;flex:1}
+button:disabled{opacity:.38}
+#txt{flex:1;min-height:0;overflow:auto;font-size:14px;color:#dcc4cf}
+#txt b{color:#fff}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 0;vertical-align:0}
+#ov{position:fixed;inset:0;background:#120a10d9;display:none;align-items:center;justify-content:center;padding:16px}
+#box{background:#22141d;border:1px solid #6b3a54;border-radius:16px;padding:16px;max-width:430px;width:100%;max-height:92%;overflow:auto}
+#box h2{margin:0 0 8px;font-size:20px}
+#box p{margin:0 0 10px;color:#dcc4cf}
+.corpse{display:block;width:100%;text-align:left;padding:9px 12px;margin-bottom:7px;white-space:normal}
+.corpse small{display:block;margin-top:4px;color:#e8d3dc;font-size:14px}
+.corpse span.s{margin-right:11px;white-space:nowrap}
+.bar{height:12px;border-radius:6px;background:#3a2331;overflow:hidden;display:flex;margin:6px 0 10px}
+.bar i{display:block;height:100%}
+</style></head><body>
+<div id="app"><canvas id="c"></canvas><div id="panel"><div id="txt"></div><div class="row" id="tools"></div><div class="row" id="main"></div></div></div>
+<div id="ov"><div id="box"></div></div>
+<script>/*DATA*/</script>
+<script>/*SIM*/</script>
+<script>/*UI*/</script>
+</body></html>

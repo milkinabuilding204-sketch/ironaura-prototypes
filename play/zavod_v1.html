@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>IRONAURA: прототип завода</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#120a10;color:#f6e9ee;font:15px/1.3 -apple-system,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#c{flex:1;min-height:0;width:100%;display:block;touch-action:none}
+#panel{height:182px;flex:none;background:#1d1119;border-top:1px solid #47263a;padding:8px 10px;margin-bottom:env(safe-area-inset-bottom);display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:7px;align-items:stretch;overflow-x:auto;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+button{font:inherit;color:inherit;background:#33202d;border:1px solid #5b3349;border-radius:11px;padding:0 12px;min-height:44px;white-space:nowrap;cursor:pointer}
+button.on{background:#7b2748;border-color:#ff7aa6}
+button.go{background:#c22a55;border-color:#ff7aa6;font-weight:700;flex:1}
+button:disabled{opacity:.38}
+#txt{flex:1;min-height:0;overflow:auto;font-size:14px;color:#dcc4cf}
+#txt b{color:#fff}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 0;vertical-align:0}
+#ov{position:fixed;inset:0;background:#120a10d9;display:none;align-items:center;justify-content:center;padding:16px}
+#box{background:#22141d;border:1px solid #6b3a54;border-radius:16px;padding:16px;max-width:430px;width:100%;max-height:92%;overflow:auto}
+#box h2{margin:0 0 8px;font-size:20px}
+#box p{margin:0 0 10px;color:#dcc4cf}
+.corpse{display:block;width:100%;text-align:left;padding:9px 12px;margin-bottom:7px;white-space:normal}
+.corpse small{display:block;margin-top:4px;color:#e8d3dc;font-size:14px}
+.corpse span.s{margin-right:11px;white-space:nowrap}
+.bar{height:12px;border-radius:6px;background:#3a2331;overflow:hidden;display:flex;margin:6px 0 10px}
+.bar i{display:block;height:100%}
+</style></head><body>
+<div id="app"><canvas id="c"></canvas><div id="panel"><div id="txt"></div><div class="row" id="tools"></div><div class="row" id="main"></div></div></div>
+<div id="ov"><div id="box"></div></div>
+<script>window.DATA={
+ "subs": {
+  "glucose": {
+   "name": "Глюкоза",
+   "color": "#ffd23f"
+  },
+  "fat": {
+   "name": "Жир",
+   "color": "#ff9a5c"
+  },
+  "protein": {
+   "name": "Белок",
+   "color": "#ff5c8a"
+  },
+  "calcium": {
+   "name": "Кальций",
+   "color": "#e8f1ff"
+  },
+  "spike": {
+   "name": "Костяной шип",
+   "color": "#8ff0ff"
+  },
+  "poison": {
+   "name": "Яд",
+   "color": "#8dff5a"
+  }
+ },
+ "vein": {
+  "speed": 62,
+  "gap": 20
+ },
+ "heart": {
+  "bpmMax": 72,
+  "bpmMin": 34,
+  "cap": 8,
+  "burn": 5.5
+ },
+ "brain": {
+  "cap": 8,
+  "burn": 5.5
+ },
+ "skin": {
+  "cap": 4,
+  "time": 1.2,
+  "heal": 5,
+  "hp": 100
+ },
+ "stomach": {
+  "cap": 90,
+  "every": 0.5,
+  "start": {
+   "glucose": 12,
+   "fat": 12,
+   "protein": 20,
+   "calcium": 24
+  }
+ },
+ "gut": {
+  "speed": 46,
+  "pts": [
+   [
+    250,
+    330
+   ],
+   [
+    292,
+    372
+   ],
+   [
+    292,
+    412
+   ],
+   [
+    112,
+    412
+   ],
+   [
+    112,
+    474
+   ],
+   [
+    288,
+    474
+   ],
+   [
+    288,
+    536
+   ],
+   [
+    150,
+    536
+   ]
+  ]
+ },
+ "villus": {
+  "cap": 4,
+  "time": 0.7,
+  "reach": 9,
+  "minGap": 34
+ },
+ "organs": {
+  "villus": {
+   "name": "Ворсинка",
+   "r": 13,
+   "desc": "Ловит в кишечнике одно вещество. Ставится на кишечник."
+  },
+  "weapon": {
+   "name": "Боевой орган",
+   "r": 22,
+   "desc": "Ставится в кисть. Стреляет тем, что доехало: кальцием слабо, шипом сильно, ядом по всем сразу.",
+   "ammo": 3,
+   "time": 0.75
+  },
+  "workshop": {
+   "name": "Костяная мастерская",
+   "r": 23,
+   "desc": "Кальций + белок = костяной шип.",
+   "recipe": {
+    "calcium": 1,
+    "protein": 1
+   },
+   "makes": "spike",
+   "time": 1.3,
+   "cap": 4,
+   "out": 3
+  },
+  "gland": {
+   "name": "Ядовитая железа",
+   "r": 23,
+   "desc": "Жир + белок = яд.",
+   "recipe": {
+    "fat": 1,
+    "protein": 1
+   },
+   "makes": "poison",
+   "time": 1.8,
+   "cap": 4,
+   "out": 3
+  }
+ },
+ "startUnlocked": [
+  "villus",
+  "weapon"
+ ],
+ "stages": [
+  {
+   "need": {
+    "protein": 12,
+    "calcium": 12
+   },
+   "opens": "workshop"
+  },
+  {
+   "need": {
+    "spike": 10,
+    "protein": 12,
+    "glucose": 8
+   },
+   "opens": "gland"
+  }
+ ],
+ "ammo": {
+  "calcium": {
+   "dmg": 6
+  },
+  "spike": {
+   "dmg": 20
+  },
+  "poison": {
+   "dmg": 4,
+   "all": true,
+   "dot": 2.2,
+   "dotTime": 4
+  }
+ },
+ "fist": {
+  "dmg": 4,
+  "time": 0.6,
+  "range": 46,
+  "hungry": 1.8
+ },
+ "enemies": {
+  "tech": {
+   "name": "Лаборант",
+   "hp": 12,
+   "dmg": 2,
+   "time": 1.1,
+   "speed": 34,
+   "range": 26,
+   "body": {
+    "glucose": 6,
+    "fat": 5,
+    "protein": 5,
+    "calcium": 4
+   }
+  },
+  "guard": {
+   "name": "Охранник",
+   "hp": 26,
+   "dmg": 4,
+   "time": 1.2,
+   "speed": 26,
+   "range": 28,
+   "body": {
+    "protein": 9,
+    "calcium": 8,
+    "fat": 4,
+    "glucose": 3
+   }
+  },
+  "soldier": {
+   "name": "Солдат",
+   "hp": 34,
+   "dmg": 4,
+   "time": 1.7,
+   "speed": 24,
+   "range": 150,
+   "body": {
+    "calcium": 10,
+    "protein": 8,
+    "fat": 4,
+    "glucose": 4
+   }
+  }
+ },
+ "waves": [
+  [
+   "tech",
+   "tech",
+   "tech"
+  ],
+  [
+   "tech",
+   "tech",
+   "guard",
+   "tech"
+  ],
+  [
+   "guard",
+   "tech",
+   "guard",
+   "tech"
+  ],
+  [
+   "guard",
+   "soldier",
+   "tech",
+   "guard",
+   "tech"
+  ],
+  [
+   "guard",
+   "guard",
+   "soldier",
+   "tech",
+   "soldier",
+   "tech"
+  ]
+ ],
+ "waveGrow": {
+  "hp": 1.13,
+  "dmg": 1.06,
+  "extraEvery": 1
+ },
+ "spawnEvery": 2.2
+}</script>
+<script>// Правила завода и боя. Ни рисования, ни кнопок: этот файл потом переводится в GDScript.
+(function (root) {
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  function pathLen(p) { let l = 0; for (let i = 1; i < p.length; i++) l += dist(p[i - 1], p[i]); return l; }
+  function pointAt(p, d) {
+    for (let i = 1; i < p.length; i++) {
+      const s = dist(p[i - 1], p[i]);
+      if (d <= s || i === p.length - 1) {
+        const k = s ? Math.min(1, Math.max(0, d / s)) : 0;
+        return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k];
+      }
+      d -= s;
+    }
+    return p[0];
+  }
+  function nearest(p, x, y) {
+    let best = { d: 1e9, at: 0 }, acc = 0;
+    for (let i = 1; i < p.length; i++) {
+      const a = p[i - 1], b = p[i], s = dist(a, b) || 1e-6;
+      let k = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / (s * s);
+      k = Math.max(0, Math.min(1, k));
+      const q = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], d = dist(q, [x, y]);
+      if (d < best.d) best = { d, at: acc + s * k, x: q[0], y: q[1] };
+      acc += s;
+    }
+    return best;
+  }
+  function cut(p, d) {
+    const m = pointAt(p, d), a = [], b = []; let acc = 0;
+    p.forEach((q, i) => { if (i) acc += dist(p[i - 1], q); (acc < d ? a : b).push(q); });
+    a.push(m); b.unshift(m.slice());
+    return [a, b];
+  }
+
+  class Sim {
+    constructor(D, seed) {
+      this.D = D; this.seed = seed || 1; this.nid = 1; this.t = 0;
+      this.nodes = []; this.veins = []; this.gut = []; this.ev = [];
+      this.unlocked = D.startUnlocked.slice(); this.stage = 0; this.got = {};
+      this.bpm = D.heart.bpmMax; this.phase = 0; this.beats = 0;
+      this.hp = D.skin.hp; this.wave = 0; this.mode = 'build';
+      this.enemies = []; this.queue = []; this.corpses = []; this.spawnT = 0; this.fistT = 0;
+      this.stats = { kills: 0, shots: 0, waste: 0, caught: 0, made: 0 };
+      this.gutLen = pathLen(D.gut.pts); this.stT = 0;
+      this.brain = this.add('brain', 200, 44, 26); this.heart = this.add('heart', 238, 176, 25);
+      this.skin = this.add('skin', 104, 268, 17); this.stomachNode = this.add('stomach', 250, 300, 32);
+      this.hands = [{ x: 34, y: 372, r: 27 }, { x: 366, y: 372, r: 27 }];
+      this.heart.in.fat = 6; this.brain.in.glucose = 6;
+      this.stomach = []; for (const k in D.stomach.start) for (let i = 0; i < D.stomach.start[k]; i++) this.stomach.push(k);
+      this.shuffle(this.stomach);
+      const v = {};
+      [['glucose', 205], ['fat', 135], ['protein', 330], ['calcium', 405]].forEach(([s, at]) => { v[s] = this.addVillus(at, s); });
+      this.connect(v.glucose, this.brain, [[v.glucose.x, v.glucose.y], [158, 330], [150, 200], [165, 90], [200, 44]]);
+      this.connect(v.fat, this.heart, [[v.fat.x, v.fat.y], [200, 340], [196, 250], [238, 176]]);
+    }
+    rnd() { this.seed = (this.seed * 48271) % 2147483647; return this.seed / 2147483647; }
+    shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }
+    add(kind, x, y, r) {
+      const n = { id: this.nid++, kind, x, y, r, in: {}, out: [], t: 0, state: 'idle' };
+      this.nodes.push(n); return n;
+    }
+    addVillus(at, sub) {
+      const p = pointAt(this.D.gut.pts, at), a = pointAt(this.D.gut.pts, Math.max(0, at - 1)), b = pointAt(this.D.gut.pts, Math.min(this.gutLen, at + 1));
+      const horiz = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
+      const n = this.add('villus', horiz ? p[0] : p[0] + (p[0] > 200 ? -23 : 23), horiz ? p[1] - 24 : p[1], this.D.organs.villus.r);
+      n.at = at; n.sub = sub; return n;
+    }
+    inBody(x, y, r) { return x - r > 78 && x + r < 322 && y - r > 118 && y + r < 384; }
+    // Можно ли поставить постройку; возвращает {ok, why, x, y}
+    canPlace(kind, x, y) {
+      const D = this.D;
+      if (kind === 'villus') {
+        const q = nearest(D.gut.pts, x, y);
+        if (q.d > 40) return { ok: false, why: 'Ворсинка ставится на кишечник' };
+        if (q.at < 60 || q.at > this.gutLen - 12) return { ok: false, why: 'Слишком близко к краю кишечника' };
+        if (this.nodes.some(n => n.kind === 'villus' && Math.abs(n.at - q.at) < D.villus.minGap)) return { ok: false, why: 'Тут уже есть ворсинка' };
+        return { ok: true, at: q.at, x: q.x, y: q.y };
+      }
+      if (kind === 'weapon') {
+        const h = this.hands.find(h => Math.hypot(h.x - x, h.y - y) < 48);
+        if (!h) return { ok: false, why: 'Боевой орган ставится в кисть' };
+        if (h.node) return { ok: false, why: 'Кисть уже занята' };
+        return { ok: true, hand: h, x: h.x, y: h.y };
+      }
+      const r = D.organs[kind].r;
+      if (!this.inBody(x, y, r)) return { ok: false, why: 'Орган должен влезть в туловище' };
+      if (this.nodes.some(n => Math.hypot(n.x - x, n.y - y) < n.r + r + 3)) return { ok: false, why: 'Не влезает, мешает соседний орган' };
+      if (nearest(this.D.gut.pts, x, y).d < r + 7) return { ok: false, why: 'Тут проходит кишечник' };
+      return { ok: true, x, y };
+    }
+    place(kind, x, y) {
+      if (!this.unlocked.includes(kind)) return { ok: false, why: 'Мозг это ещё не придумал' };
+      const c = this.canPlace(kind, x, y); if (!c.ok) return c;
+      if (kind === 'villus') c.node = this.addVillus(c.at, 'glucose');
+      else {
+        c.node = this.add(kind, c.x, c.y, this.D.organs[kind].r); c.node.ammo = [];
+        if (c.hand) { c.hand.node = c.node; c.node.hand = c.hand; }
+      }
+      return c;
+    }
+    outs(n) { return this.veins.filter(v => v.from === n); }
+    maxOuts(n) { return n.kind === 'splitter' ? 2 : (n.kind === 'villus' || this.isCrafter(n)) ? 1 : 0; }
+    isCrafter(n) { return !!(this.D.organs[n.kind] && this.D.organs[n.kind].recipe); }
+    isNew(n) { return n.kind !== 'villus' && !!this.D.organs[n.kind]; }
+    source(n) { while (n.kind === 'splitter') { const v = this.veins.find(v => v.to === n); if (!v) return null; n = v.from; } return n; }
+    typeOf(n) { const s = this.source(n); return !s ? null : s.kind === 'villus' ? s.sub : this.isCrafter(s) ? this.D.organs[s.kind].makes : null; }
+    // Ест ли орган такое вещество вообще (сейчас или на следующих ступенях)
+    eats(n, s) {
+      if (n.kind === 'brain') return s === 'glucose' || this.D.stages.slice(this.stage).some(g => g.need[s]);
+      if (n.kind === 'heart') return s === 'fat';
+      if (n.kind === 'skin') return s === 'protein';
+      if (n.kind === 'weapon') return !!this.D.ammo[s];
+      if (this.isCrafter(n)) return !!this.D.organs[n.kind].recipe[s];
+      return false;
+    }
+    ends(n) { return this.outs(n).reduce((a, v) => a.concat(v.to.kind === 'splitter' ? this.ends(v.to) : [v.to]), []); }
+    setSub(n, s) {
+      if (n.sub === s) return false; const bad = this.ends(n).some(e => !this.eats(e, s));
+      n.out.forEach(k => this.refund(k)); n.sub = s; n.out = []; if (bad) this.outs(n).forEach(v => this.cutVein(v)); return bad;
+    }
+    canConnect(a, b) {
+      if (a === b) return { ok: false };
+      const m = this.maxOuts(a); if (!m) return { ok: false, why: 'Из этого органа ничего не выходит' };
+      if (this.outs(a).length >= m) return { ok: false, why: a.kind === 'splitter' ? 'У разветвителя два выхода, оба заняты' : 'Отсюда уже идёт жила. Нажми на жилу и поставь разветвитель' };
+      if (b.kind === 'splitter') return { ok: false, why: 'У разветвителя один вход, и он занят' };
+      const s = this.typeOf(a);
+      if (!this.eats(b, s)) return { ok: false, why: 'Сюда не подходит: ' + this.D.subs[s].name.toLowerCase() };
+      if (this.veins.some(v => v.to === b && this.source(v.from) === this.source(a))) return { ok: false, why: 'Эта жила сюда уже идёт' };
+      return { ok: true };
+    }
+    connect(a, b, pts) {
+      const c = this.canConnect(a, b); if (!c.ok) return c;
+      c.vein = { id: this.nid++, from: a, to: b, pts, len: pathLen(pts), items: [], jam: false };
+      this.veins.push(c.vein); return c;
+    }
+    split(v, at) {
+      if (v.len < 60) return { ok: false, why: 'Жила слишком короткая для разветвителя' };
+      at = Math.max(28, Math.min(v.len - 28, at));
+      const [p1, p2] = cut(v.pts, at), q = pointAt(v.pts, at), n = this.add('splitter', q[0], q[1], 10);
+      n.prio = -1; n.flip = 0; n.hold = null;
+      const v2 = { id: this.nid++, from: n, to: v.to, pts: p2, len: pathLen(p2), items: [], jam: false };
+      v2.items = v.items.filter(i => i.d > at).map(i => ({ s: i.s, d: i.d - at }));
+      v.items = v.items.filter(i => i.d <= at); v.to = n; v.pts = p1; v.len = pathLen(p1);
+      this.veins.push(v2); return { ok: true, node: n };
+    }
+    // Правило «всё в рот»: содержимое убранных жил и органов возвращается в желудок
+    refund(s) {
+      const O = Object.values(this.D.organs).find(o => o.makes === s);
+      if (O) { for (const k in O.recipe) for (let i = 0; i < O.recipe[k]; i++) this.stomach.push(k); } else this.stomach.push(s);
+    }
+    cutVein(v) {
+      (v.items || []).forEach(i => this.refund(i.s)); v.items = [];
+      this.veins = this.veins.filter(x => x !== v);
+      if (v.to.kind === 'splitter') this.remove(v.to, true);
+      if (v.from.kind === 'splitter' && !this.outs(v.from).length) this.cutVein(this.veins.find(x => x.to === v.from) || { to: {}, from: {} });
+    }
+    remove(n, hard) {
+      if (n.kind === 'splitter' && !hard) { // убрать разветвитель, первую жилу срастить
+        const i = this.veins.find(v => v.to === n), o = this.outs(n);
+        o.slice(1).forEach(v => this.cutVein(v));
+        if (i && o[0]) {
+          i.items = o[0].items.map(k => ({ s: k.s, d: k.d + i.len })).concat(i.items);
+          i.pts = i.pts.concat(o[0].pts.slice(1)); i.len = pathLen(i.pts); i.to = o[0].to;
+          this.veins = this.veins.filter(v => v !== o[0]);
+        }
+      } else {
+        this.veins.filter(v => v.from === n || v.to === n).forEach(v => { if (this.veins.includes(v)) this.cutVein(v); });
+      }
+      if (n.hand) n.hand.node = null;
+      for (const k in n.in) for (let i = 0; i < n.in[k]; i++) this.refund(k);
+      n.out.concat(n.ammo || [], n.hold ? [n.hold] : [], n.busy ? [this.D.organs[n.kind].makes] : []).forEach(k => this.refund(k));
+      this.nodes = this.nodes.filter(x => x !== n);
+    }
+    // Принимает ли орган вещество прямо сейчас
+    accept(n, s, put) {
+      const D = this.D, inn = n.in;
+      const buf = (cap) => { if ((inn[s] || 0) >= cap) return false; if (put) inn[s] = (inn[s] || 0) + 1; return true; };
+      if (n.kind === 'splitter') { if (n.hold) return false; if (put) n.hold = s; return true; }
+      if (n.kind === 'brain') {
+        if (s === 'glucose' && buf(D.brain.cap)) return true;
+        const g = D.stages[this.stage]; if (!g || !g.need[s] || (this.got[s] || 0) >= g.need[s]) return false;
+        if (put) { this.got[s] = (this.got[s] || 0) + 1; this.checkStage(); } return true;
+      }
+      if (n.kind === 'heart') return s === 'fat' && buf(D.heart.cap);
+      if (n.kind === 'skin') return s === 'protein' && buf(D.skin.cap);
+      if (n.kind === 'weapon') { if (!D.ammo[s] || n.ammo.length >= D.organs.weapon.ammo) return false; if (put) n.ammo.push(s); return true; }
+      if (this.isCrafter(n)) return !!D.organs[n.kind].recipe[s] && buf(D.organs[n.kind].cap);
+      return false;
+    }
+    checkStage() {
+      const g = this.D.stages[this.stage]; if (Object.keys(g.need).some(k => (this.got[k] || 0) < g.need[k])) return;
+      this.unlocked.push(g.opens); this.stage++; this.got = {}; this.ev.push({ e: 'stage', opens: g.opens });
+    }
+    room(v) { return !v.items.length || v.items[v.items.length - 1].d >= this.D.vein.gap; }
+    startWave() {
+      if (this.mode !== 'build') return;
+      const W = this.D.waves, i = this.wave++; let q = W[Math.min(i, W.length - 1)].slice();
+      for (let k = W.length; k <= i; k++) q.push(['guard', 'soldier', 'tech'][k % 3]);
+      this.queue = q; this.spawnT = 0.4; this.mode = 'fight'; this.corpses = [];
+    }
+    wanted(s) {
+      const cap = this.D.villus.cap; let room = 0;
+      for (const n of this.nodes) if (n.kind === 'villus' && n.sub === s) room += cap - n.out.length;
+      return room > this.gut.filter(g => g.s === s).length;
+    }
+    stomachFree() { return this.D.stomach.cap - this.stomach.length; }
+    eat(ids) {
+      if (this.mode !== 'feast') return;
+      let add = []; this.corpses.filter(c => ids.includes(c.id)).forEach(c => { for (const k in c.body) for (let i = 0; i < c.body[k]; i++) add.push(k); });
+      if (add.length > this.stomachFree()) return false;
+      this.stomach = this.stomach.concat(add); this.shuffle(this.stomach); this.corpses = []; this.mode = 'build'; return true;
+    }
+    step(dt) {
+      if (this.mode === 'dead') return;
+      const D = this.D; this.t += dt;
+      // сердце
+      const H = this.heart; H.t += dt;
+      if (H.t > D.heart.burn && this.mode === 'fight') { H.t = 0; if (H.in.fat > 0) H.in.fat--; }
+      const want = D.heart.bpmMin + (D.heart.bpmMax - D.heart.bpmMin) * Math.min(1, (H.in.fat || 0) / 3);
+      this.bpm += (want - this.bpm) * Math.min(1, dt * 0.8); H.state = H.in.fat ? 'work' : 'hungry';
+      this.phase += dt * this.bpm / 60; if (this.phase >= 1) { this.phase -= 1; this.beats++; this.ev.push({ e: 'beat' }); }
+      const mv = D.vein.speed * (this.bpm / D.heart.bpmMax) * (this.phase < 0.35 ? 2.67 : 0.1) * dt;
+      // мозг
+      const B = this.brain; B.t += dt; if (B.t > D.brain.burn && this.mode === 'fight') { B.t = 0; if (B.in.glucose > 0) B.in.glucose--; }
+      B.state = B.in.glucose ? 'work' : 'hungry';
+      // кожа
+      const S = this.skin; S.state = 'idle';
+      if (S.in.protein && this.hp < D.skin.hp) { S.state = 'work'; S.t += dt; if (S.t > D.skin.time) { S.t = 0; S.in.protein--; this.hp = Math.min(D.skin.hp, this.hp + D.skin.heal); this.ev.push({ e: 'heal' }); } }
+      // желудок и кишечник
+      this.stT += dt; if (this.stT > D.stomach.every && this.stomach.length) {
+        let i = this.stomach.length - 1;
+        if (this.mode !== 'fight') while (i >= 0 && !this.wanted(this.stomach[i])) i--;
+        if (i >= 0) { this.stT = 0; this.gut.push({ s: this.stomach.splice(i, 1)[0], d: 0, id: this.nid++ }); }
+      }
+      this.gut.forEach(g => { g.d += D.gut.speed * dt; });
+      // постройки
+      for (const n of this.nodes) {
+        if (n.kind === 'villus') {
+          n.t -= dt; n.state = n.out.length >= D.villus.cap ? 'jam' : n.out.length ? 'work' : 'idle';
+          if (n.t <= 0 && n.out.length < D.villus.cap) {
+            const g = this.gut.find(g => !g.got && g.s === n.sub && Math.abs(g.d - n.at) < D.villus.reach);
+            if (g) { g.got = true; n.t = D.villus.time; n.out.push(g.s); n.grab = 0.25; this.stats.caught++; this.ev.push({ e: 'catch', n }); }
+          }
+          if (n.grab > 0) n.grab -= dt;
+        } else if (this.isCrafter(n)) {
+          const O = D.organs[n.kind], R = O.recipe;
+          if (n.busy) { n.state = 'work'; n.t += dt; if (n.t >= O.time) { n.busy = false; n.t = 0; n.out.push(O.makes); this.stats.made++; this.ev.push({ e: 'made', n }); } }
+          else if (n.out.length >= O.out) n.state = 'jam';
+          else if (Object.keys(R).every(k => (n.in[k] || 0) >= R[k])) { for (const k in R) n.in[k] -= R[k]; n.busy = true; n.t = 0; }
+          else n.state = 'hungry';
+        } else if (n.kind === 'splitter' && n.hold) {
+          const o = this.outs(n); let ord = o.length < 2 ? o : n.prio >= 0 ? [o[n.prio], o[1 - n.prio]] : [o[n.flip], o[1 - n.flip]];
+          const v = ord.find(v => this.room(v)); if (v) { v.items.push({ s: n.hold, d: 0 }); n.hold = null; n.flip = 1 - n.flip; }
+        }
+        if (n.out.length) { const v = this.outs(n)[0]; if (v && this.room(v)) v.items.push({ s: n.out.shift(), d: 0 }); }
+      }
+      this.gut = this.gut.filter(g => { if (g.d > this.gutLen) { this.stats.waste++; return false; } return !g.got; });
+      // жилы
+      for (const v of this.veins) {
+        let lim = v.len; v.jam = false;
+        for (let i = 0; i < v.items.length; i++) {
+          const it = v.items[i]; it.d = Math.min(it.d + mv, Math.max(it.d, lim));
+          if (i === 0 && it.d >= v.len - 0.01) {
+            if (this.accept(v.to, it.s, true)) { v.items.shift(); i--; this.ev.push({ e: 'arrive', n: v.to, s: it.s }); continue; }
+            v.jam = true;
+          }
+          lim = it.d - D.vein.gap;
+        }
+      }
+      if (this.mode === 'fight') this.fight(dt); else for (const h of this.hands) if (h.node) h.node.state = h.node.ammo.length ? 'work' : 'hungry';
+    }
+    hit(e, d) { e.hp -= d; e.flash = 0.12; }
+    fight(dt) {
+      const D = this.D, hpK = Math.pow(D.waveGrow.hp, this.wave - 1), dmgK = Math.pow(D.waveGrow.dmg, this.wave - 1);
+      this.spawnT -= dt;
+      if (this.spawnT <= 0 && this.queue.length) {
+        const k = this.queue.shift(), E = D.enemies[k]; this.spawnT = D.spawnEvery;
+        this.enemies.push({ id: this.nid++, kind: k, x: 415, hp: E.hp * hpK, max: E.hp * hpK, t: 0.5, dot: 0 });
+      }
+      const HX = 60;
+      for (const e of this.enemies) {
+        const E = D.enemies[e.kind]; if (e.flash > 0) e.flash -= dt;
+        if (e.dot > 0) { e.dot -= dt; e.hp -= D.ammo.poison.dot * dt; }
+        if (e.x - HX > E.range) e.x -= E.speed * dt;
+        else { e.t -= dt; if (e.t <= 0) { e.t = E.time; this.hp -= E.dmg * dmgK; this.ev.push({ e: 'hurt', from: e.x, far: E.range > 60 }); } }
+      }
+      const near = () => this.enemies.filter(e => e.hp > 0).sort((a, b) => a.x - b.x)[0];
+      this.fistT -= dt; let e = near();
+      if (e && this.fistT <= 0 && e.x - HX < D.fist.range) { this.fistT = D.fist.time * (this.brain.in.glucose ? 1 : D.fist.hungry); this.hit(e, D.fist.dmg); this.ev.push({ e: 'punch' }); }
+      // стрелка-солдата без патронов героиня достаёт сама: подходит рывком
+      if (e && this.fistT <= -1.2 && D.enemies[e.kind].range > 60 && e.x - HX <= D.enemies[e.kind].range) { this.fistT = D.fist.time * 2; this.hit(e, D.fist.dmg * 1.5); this.ev.push({ e: 'dash', x: e.x }); }
+      for (const h of this.hands) {
+        const n = h.node; if (!n) continue; n.t -= dt; n.state = n.ammo.length ? 'work' : 'hungry'; e = near();
+        if (n.t <= 0 && n.ammo.length && e && e.x < 395) {
+          const s = n.ammo.shift(), A = D.ammo[s]; n.t = D.organs.weapon.time; this.stats.shots++;
+          (A.all ? this.enemies : [e]).forEach(q => { this.hit(q, A.dmg); if (A.dot) q.dot = A.dotTime; });
+          this.ev.push({ e: 'shot', s, x: e.x, all: !!A.all, n });
+        }
+      }
+      this.enemies = this.enemies.filter(e => {
+        if (e.hp > 0) return true; this.stats.kills++; const b = {}, src = D.enemies[e.kind].body;
+        for (const k in src) b[k] = Math.max(1, src[k] + Math.floor(this.rnd() * 3) - 1);
+        this.corpses.push({ id: e.id, kind: e.kind, x: e.x, body: b, size: Object.values(b).reduce((a, c) => a + c, 0) });
+        this.ev.push({ e: 'kill', x: e.x }); return false;
+      });
+      if (this.hp <= 0) { this.hp = 0; this.mode = 'dead'; this.ev.push({ e: 'dead' }); }
+      else if (!this.enemies.length && !this.queue.length) { this.mode = 'feast'; this.ev.push({ e: 'win' }); }
+    }
+  }
+  root.IA = { Sim, pathLen, pointAt, nearest };
+})(typeof module !== 'undefined' ? module.exports : window);
+</script>
+<script>(function () {
+  const D = window.DATA, { Sim, pointAt, nearest, pathLen } = window.IA, $ = id => document.getElementById(id);
+  const cv = $('c'), g = cv.getContext('2d'), BY = 112, WH = 672; // BY - где под полоской боя начинается тело
+  let S, tool = null, sel = null, drag = null, ghost = null, paused = false, speed = 1, msg = '', msgT = 0, fx = [], pick = new Set(), sc = 1, ox = 0, oy = 0, clock = 0, beatK = 0, lastPanel = '', combo = 0, comboT = 0, shownMode = '';
+  const NAME = { brain: 'Мозг', heart: 'Сердце', skin: 'Кожа', stomach: 'Желудок', splitter: 'Разветвитель' };
+  const nm = n => n.kind === 'villus' ? 'Ворсинка: ' + D.subs[n.sub].name.toLowerCase() : NAME[n.kind] || D.organs[n.kind].name;
+  const col = s => D.subs[s].color, dot = s => `<i class="dot" style="background:${col(s)}"></i>`;
+  const say = t => { msg = t; msgT = 3.2; };
+
+  // звук
+  let ac = null, mute = false;
+  function snd(f, len, type, vol, to) {
+    if (!ac || mute || ac.state !== 'running') return; const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+    a.gain.setValueAtTime(vol || 0.06, t); a.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(a); a.connect(ac.destination); o.start(t); o.stop(t + len);
+  }
+  addEventListener('pointerdown', () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) { } }, true);
+
+  function start() { S = new Sim(D, 1 + Math.floor(Math.random() * 1e6)); window.G = S; tool = sel = drag = ghost = null; paused = false; fx = []; pick.clear(); shownMode = ''; lastPanel = ''; $('ov').style.display = 'none'; }
+  function resize() {
+    const r = cv.getBoundingClientRect(), k = Math.min(3, devicePixelRatio || 1); cv.width = r.width * k; cv.height = r.height * k;
+    sc = Math.min(r.width / 400, r.height / WH); ox = (r.width - 400 * sc) / 2; oy = (r.height - WH * sc) / 2; g.setTransform(k * sc, 0, 0, k * sc, k * ox, k * oy);
+  }
+  addEventListener('resize', resize);
+
+  // ---------- ввод ----------
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - ox) / sc, (e.clientY - r.top - oy) / sc - BY]; };
+  const nodeAt = (x, y, ex) => { let b = null, bd = 1e9; for (const n of S.nodes) { const d = Math.hypot(n.x - x, n.y - y) - n.r; if (d < ex && d < bd) { b = n; bd = d; } } return b; };
+  const veinAt = (x, y) => { let b = null; for (const v of S.veins) { const q = nearest(v.pts, x, y); if (q.d < 15 && (!b || q.d < b.d)) b = { v, at: q.at, d: q.d, x: q.x, y: q.y }; } return b; };
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+    const [x, y] = pos(e); if (tool) { ghost = [x, y]; return; }
+    drag = { n: nodeAt(x, y, 11), pts: [[x, y]], x, y, moved: false };
+  });
+  cv.addEventListener('pointermove', e => {
+    const [x, y] = pos(e); if (tool) { if (e.pointerType === 'mouse' || ghost) ghost = [x, y]; return; }
+    if (!drag) return; if (Math.hypot(x - drag.x, y - drag.y) > 9) drag.moved = true;
+    const l = drag.pts[drag.pts.length - 1]; if (Math.hypot(x - l[0], y - l[1]) > 9) drag.pts.push([x, y]); drag.cx = x; drag.cy = y;
+  });
+  cv.addEventListener('pointercancel', () => { drag = null; ghost = null; });
+  cv.addEventListener('pointerup', e => {
+    const [x, y] = pos(e);
+    if (tool) {
+      const c = S.place(tool, x, y); ghost = null;
+      if (c.ok) { snd(180, 0.18, 'triangle', 0.12, 320); sel = c.node.kind === 'villus' ? { n: c.node } : null; tool = null; } else say(c.why);
+      return;
+    }
+    const d = drag; drag = null; if (!d) return;
+    if (d.moved && d.n) {
+      const b = nodeAt(x, y, 14); if (!b || b === d.n) { if (!S.maxOuts(d.n)) say('Из этого органа жила не выходит'); return; }
+      const mid = d.pts.filter(p => Math.hypot(p[0] - d.n.x, p[1] - d.n.y) > d.n.r && Math.hypot(p[0] - b.x, p[1] - b.y) > b.r);
+      const c = S.connect(d.n, b, [[d.n.x, d.n.y], ...mid, [b.x, b.y]]);
+      if (c.ok) { snd(240, 0.15, 'triangle', 0.12, 430); sel = null; } else if (c.why) say(c.why);
+      return;
+    }
+    if (d.moved) return;
+    const n = nodeAt(x, y, 8), v = !n && veinAt(x, y); sel = n ? { n } : v ? { v: v.v, at: v.at, x: v.x, y: v.y } : null;
+  });
+
+  // ---------- панель ----------
+  function hint() {
+    const vs = S.nodes.filter(n => n.kind === 'villus'), W = S.nodes.filter(n => n.kind === 'weapon'), g0 = S.stage === 0;
+    const feeds = (k) => S.veins.some(v => v.to.kind === k);
+    if (g0 && !vs.some(n => (n.sub === 'calcium' || n.sub === 'protein') && S.outs(n).length)) return 'Проведи пальцем от ворсинки <b>кальция</b> или <b>белка</b> к мозгу. Мозг придумает новый орган.';
+    if (!W.length) return 'Поставь <b>боевой орган</b> в кисть. Без него героиня бьёт только кулаками.';
+    if (!feeds('weapon')) return 'Боевому органу нужны патроны. Нажми на жилу кальция, поставь <b>разветвитель</b> и проведи от него жилу к кисти.';
+    if (S.stage > 0 && !S.nodes.some(n => n.kind === 'workshop')) return 'Открыта <b>костяная мастерская</b>: кальций + белок = шип. Шип бьёт в три раза сильнее кальция.';
+    if (S.nodes.some(n => n.kind === 'workshop') && !S.veins.some(v => S.typeOf(v.from) === 'spike')) return 'Приведи в мастерскую <b>кальций и белок</b>, а шипы отправь в кисть.';
+    if (S.stage > 1 && !S.nodes.some(n => n.kind === 'gland')) return 'Открыта <b>ядовитая железа</b>: жир + белок = яд, он бьёт всех врагов сразу.';
+    if (S.stage === 1) return 'Чтобы открыть следующий орган, мозгу нужны <b>шипы, белок и глюкоза</b>.';
+    return 'Нажми на орган или жилу, чтобы посмотреть, что с ними.';
+  }
+  function info() {
+    if (sel.v) return `<b>Жила: ${D.subs[S.typeOf(sel.v.from)].name.toLowerCase()}</b>, ведёт в: ${nm(sel.v.to).toLowerCase()}. ${sel.v.jam ? 'Стоит: на том конце пока нет места.' : 'Чем короче жила, тем быстрее доедет.'}`;
+    const n = sel.n, i = Object.keys(n.in).filter(k => n.in[k] > 0).map(k => dot(k) + n.in[k]).join(' ');
+    let t = `<b>${nm(n)}</b>. `;
+    if (n.kind === 'brain') { const q = D.stages[S.stage]; t += (n.in.glucose ? '' : 'Голодает, героиня бьёт медленнее! ') + `Топливо: ${dot('glucose')}${n.in.glucose || 0}. ` + (q ? `Сдай: ${Object.keys(q.need).map(k => dot(k) + (S.got[k] || 0) + '/' + q.need[k]).join(' ')} - откроется ${D.organs[q.opens].name.toLowerCase()}.` : 'Все ступени прототипа открыты.'); }
+    else if (n.kind === 'heart') t += `Пульс ${Math.round(S.bpm)}. Ест жир: ${dot('fat')}${n.in.fat || 0}. Мало жира - все жилы едут медленнее.`;
+    else if (n.kind === 'skin') t += `Ест белок и лечит героиню. Запас: ${dot('protein')}${n.in.protein || 0}.`;
+    else if (n.kind === 'stomach') t += `Внутри ${S.stomach.length} из ${D.stomach.cap}: ${['glucose', 'fat', 'protein', 'calcium'].map(k => dot(k) + S.stomach.filter(q => q === k).length).join(' ')}. Сам отдаёт еду в кишечник.`;
+    else if (n.kind === 'splitter') t += 'Делит жилу на две. Приоритет: сначала наполняется выбранный выход, второму достаётся излишек.';
+    else if (n.kind === 'villus') t += 'Какое вещество ловить:';
+    else if (n.kind === 'weapon') t += (n.ammo.length ? 'Заряжено: ' + n.ammo.map(dot).join('') : 'Пусто, жду патроны.') + ' Подходят кальций, шип и яд.';
+    else t += D.organs[n.kind].desc + (i ? ' Внутри: ' + i : '') + (n.state === 'jam' ? ' Стоит: готовое некуда девать.' : n.state === 'hungry' ? ' Стоит: не хватает сырья.' : '');
+    return t;
+  }
+  function panel() {
+    if (sel && ((sel.n && !S.nodes.includes(sel.n)) || (sel.v && !S.veins.includes(sel.v)))) sel = null;
+    const t = msgT > 0 ? `<b style="color:#ffb3c9">${msg}</b>` : tool ? `<b>${D.organs[tool].name}.</b> ${D.organs[tool].desc} Нажми на место.` : sel ? info() : hint();
+    let a = '';
+    if (sel && !tool) {
+      const n = sel.n;
+      if (sel.v) a += '<button data-a="split">Разветвитель сюда</button><button data-a="cut">Убрать жилу</button>';
+      else if (n.kind === 'villus') a += ['glucose', 'fat', 'protein', 'calcium'].map(k => `<button data-a="sub" data-k="${k}" class="${n.sub === k ? 'on' : ''}">${dot(k)}${D.subs[k].name}</button>`).join('') + '<button data-a="del">Убрать</button>';
+      else if (n.kind === 'splitter') { const o = S.outs(n); a += `<button data-a="prio" data-k="-1" class="${n.prio < 0 ? 'on' : ''}">Поровну</button>` + o.map((v, i) => `<button data-a="prio" data-k="${i}" class="${n.prio === i ? 'on' : ''}">Сначала ${nm(v.to).toLowerCase()}${o.length > 1 && o[0].to.kind === o[1].to.kind ? ' ' + (i + 1) : ''}</button>`).join('') + '<button data-a="del">Убрать</button>'; }
+      else if (S.isNew(n)) a += '<button data-a="del">Убрать орган</button>';
+      a += '<button data-a="close">Закрыть</button>';
+    } else for (const k of Object.keys(D.organs)) { const u = S.unlocked.includes(k); a += `<button data-a="tool" data-k="${k}" class="${tool === k ? 'on' : ''}" ${u ? '' : 'disabled'}>${u ? '' : '🔒 '}${D.organs[k].name}</button>`; }
+    const m = (S.mode === 'build' ? `<button class="go" data-a="wave">Волна ${S.wave + 1}</button>` : `<button class="go" disabled>${S.mode === 'fight' ? 'Идёт бой' : 'Пир'}</button>`)
+      + `<button data-a="pause" class="${paused ? 'on' : ''}">${paused ? 'Дальше' : 'Пауза'}</button><button data-a="speed" class="${speed > 1 ? 'on' : ''}">×${speed}</button><button data-a="mute">${mute ? '🔇' : '🔊'}</button>`;
+    const key = t + a + m; if (key === lastPanel) return; lastPanel = key;
+    if ($('txt').innerHTML !== t) $('txt').innerHTML = t; if ($('tools')._h !== a) { $('tools').innerHTML = a; $('tools')._h = a; } if ($('main')._h !== m) { $('main').innerHTML = m; $('main')._h = m; }
+  }
+  $('panel').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return; const a = b.dataset.a, k = b.dataset.k; msgT = 0;
+    if (a === 'tool') { tool = tool === k ? null : k; sel = null; ghost = null; }
+    if (a === 'wave') { S.startWave(); tool = null; paused = false; }
+    if (a === 'pause') paused = !paused;
+    if (a === 'speed') speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
+    if (a === 'mute') mute = !mute;
+    if (a === 'close') sel = null;
+    if (a === 'split') { const c = S.split(sel.v, sel.at); if (c.ok) { sel = { n: c.node }; say('Теперь проведи пальцем от разветвителя к другому органу'); } else say(c.why); }
+    if (a === 'cut') { S.cutVein(sel.v); sel = null; }
+    if (a === 'del') { S.remove(sel.n); sel = null; }
+    if (a === 'prio') sel.n.prio = +k;
+    if (a === 'sub') { if (S.setSub(sel.n, k)) say('Старая жила убрана: тому органу это вещество не подходит'); }
+    panel();
+  });
+
+  // ---------- пир и смерть ----------
+  function overlay() {
+    if (S.mode === 'feast') {
+      const add = S.corpses.filter(c => pick.has(c.id)).reduce((a, c) => a + c.size, 0), have = S.stomach.length, cap = D.stomach.cap;
+      $('box').innerHTML = `<h2>Волна ${S.wave} отбита. Пир</h2><p>Выбери, кого съесть. Остальные пропадут. В желудке ${have + add} из ${cap}.</p>
+      <div class="bar"><i style="width:${have / cap * 100}%;background:#b0657f"></i><i style="width:${add / cap * 100}%;background:#ff7aa6"></i></div>`
+        + S.corpses.map(c => `<button class="corpse ${pick.has(c.id) ? 'on' : ''}" data-id="${c.id}" ${!pick.has(c.id) && have + add + c.size > cap ? 'disabled' : ''}>${D.enemies[c.kind].name}, всего ${c.size}<small>${Object.keys(c.body).map(k => `<span class="s">${dot(k)}${D.subs[k].name} ${c.body[k]}</span>`).join(' ')}</small></button>`).join('')
+        + `<button class="go" style="width:100%" data-eat="1">${pick.size ? 'Съесть' : 'Уйти голодной'}</button>`;
+    } else $('box').innerHTML = `<h2>Героиня погибла на волне ${S.wave}</h2><p>Убито врагов: ${S.stats.kills}<br>Выстрелов: ${S.stats.shots}<br>Сделано шипов и яда: ${S.stats.made}<br>Веществ поймано: ${S.stats.caught}, ушло в отходы: ${S.stats.waste}</p><button class="go" style="width:100%" data-new="1">Новый забег</button>`;
+    $('ov').style.display = 'flex';
+  }
+  $('box').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.new) return start();
+    if (b.dataset.eat) { S.eat([...pick]); pick.clear(); $('ov').style.display = 'none'; snd(120, 0.3, 'sawtooth', 0.06, 60); return; }
+    const id = +b.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id); overlay();
+  });
+
+  // ---------- рисование ----------
+  const circ = (x, y, r, f, s, w) => { g.beginPath(); g.arc(x, y, r, 0, 7); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = w || 2; g.stroke(); } };
+  const text = (t, x, y, sz, c, al) => { g.font = `600 ${sz}px -apple-system,system-ui,sans-serif`; g.textAlign = al || 'center'; g.textBaseline = 'middle'; g.fillStyle = c || '#fff'; g.fillText(t, x, y); };
+  const line = (p, w, c) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.lineWidth = w; g.strokeStyle = c; g.lineCap = g.lineJoin = 'round'; g.stroke(); };
+  function man(x, y, c, h, flash) { g.fillStyle = flash ? '#fff' : c; g.fillRect(x - 6, y - h * 0.62, 12, h * 0.62); circ(x, y - h * 0.78, h * 0.17, flash ? '#fff' : c); }
+  function battle() {
+    g.fillStyle = '#1b1220'; g.fillRect(0, 0, 400, 104); g.fillStyle = '#33202d'; g.fillRect(0, 88, 400, 16);
+    g.fillStyle = '#3a2331'; g.fillRect(10, 9, 130, 10); g.fillStyle = S.hp > 35 ? '#ff5c8a' : '#ff2d2d'; g.fillRect(10, 9, 130 * S.hp / D.skin.hp, 10);
+    text(Math.ceil(S.hp) + ' здоровья', 146, 14.5, 12, '#f6e9ee', 'left');
+    text(S.wave ? 'Волна ' + S.wave : 'До первой волны', 390, 14.5, 12, '#dcc4cf', 'right');
+    const punch = fx.find(f => f.k === 'punch'), dash = fx.find(f => f.k === 'dash'), hx = dash ? 60 + (dash.x - 80) * Math.sin(Math.min(1, dash.t / dash.T) * Math.PI) : 60;
+    man(hx, 90, '#ffd7e4', 54, false); g.fillStyle = '#c22a55'; g.fillRect(hx - 9, 41, 5, 22);
+    if (punch) line([[hx + 5, 64], [hx + 5 + 26 * Math.sin(punch.t / punch.T * Math.PI), 64]], 6, '#ffd7e4');
+    for (const e of S.enemies) {
+      const c = { tech: '#9fc3d8', guard: '#7d8bd1', soldier: '#8a9a5b' }[e.kind], h = e.kind === 'tech' ? 44 : 52; man(e.x, 90, e.dot > 0 ? '#8dff5a' : c, h, e.flash > 0);
+      if (e.kind === 'soldier') line([[e.x - 3, 64], [e.x - 19, 64]], 3, '#ddd');
+      g.fillStyle = '#000a'; g.fillRect(e.x - 12, 90 - h - 6, 24, 4); g.fillStyle = '#ff9a5c'; g.fillRect(e.x - 12, 90 - h - 6, 24 * Math.max(0, e.hp / e.max), 4);
+    }
+    S.corpses.forEach(c => { g.fillStyle = '#6d3447'; g.fillRect(c.x - 14, 84, 28, 6); });
+    for (const f of fx) {
+      if (f.k === 'shot') { g.globalAlpha = 1 - f.t / f.T; line([[70, 60], [f.all ? 398 : f.x, 60]], f.s === 'spike' ? 5 : f.all ? 14 : 3, col(f.s)); g.globalAlpha = 1; }
+      if (f.k === 'hurt') { g.globalAlpha = 1 - f.t / f.T; if (f.far) line([[f.from - 19, 64], [66, 64]], 2, '#ffe08a'); circ(60, 66, 20, null, '#ff2d2d', 3); g.globalAlpha = 1; }
+    }
+  }
+  function bodyShape() {
+    g.beginPath(); g.ellipse(200, 46, 44, 50, 0, 0, 7); g.fillStyle = '#2b1824'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#6b3a54'; g.stroke();
+    const p = new Path2D('M182 92 L182 108 Q120 112 92 128 Q60 142 52 210 L16 340 Q4 372 14 396 Q34 412 54 396 L62 350 L78 262 L80 400 Q74 470 84 560 L316 560 Q326 470 320 400 L322 262 L338 350 L346 396 Q366 412 386 396 Q396 372 384 340 L348 210 Q340 142 308 128 Q280 112 218 108 L218 92 Z');
+    g.fillStyle = '#2b1824'; g.fill(p); g.stroke(p);
+  }
+  function veinCol(v) { return S.isNew(S.source(v.from) || v.from) && !S.isNew(v.to) && v.to.kind !== 'splitter' ? '#3f6fc4' : '#a12a44'; }
+  function node(n) {
+    const w = 1 + 0.05 * beatK, own = n.kind === 'villus' ? col(n.sub) : { brain: '#d98fb0', heart: '#d6304f', skin: '#e0a98f', stomach: '#b0657f', weapon: '#7f8aa8', workshop: '#cfd6e6', gland: '#5fae4a', splitter: '#a12a44' }[n.kind];
+    const bad = n.state === 'hungry' && n.kind !== 'splitter', jam = n.state === 'jam' && S.outs(n).length + (S.isCrafter(n) ? 1 : 0) > 0;
+    let r = n.r * (n.kind === 'heart' ? 1 + 0.16 * beatK : n.state === 'work' ? w : 1);
+    if (n.kind === 'villus') { const q = pointAt(D.gut.pts, n.at); line([[n.x, n.y], q], n.grab > 0 ? 9 : 6, '#c97a94'); if (n.grab > 0) circ(q[0], q[1], 9, null, '#fff', 2); }
+    circ(n.x, n.y, r, bad ? '#5d4a53' : own, sel && sel.n === n ? '#fff' : jam ? '#ff3b3b' : bad ? '#ffd23f' : '#120a10', sel && sel.n === n ? 3.5 : 2.5);
+    if (n.kind === 'brain') { const q = D.stages[S.stage]; text('МОЗГ', n.x, n.y - 5, 12, '#2a0f1b'); if (q) { const all = Object.values(q.need).reduce((a, b) => a + b, 0), have = Object.keys(q.need).reduce((a, k) => a + (S.got[k] || 0), 0); g.fillStyle = '#0006'; g.fillRect(n.x - 18, n.y + 6, 36, 6); g.fillStyle = '#fff'; g.fillRect(n.x - 18, n.y + 6, 36 * have / all, 6); } }
+    else if (n.kind === 'heart') { text('СЕРДЦЕ', n.x, n.y - 5, 10.5); text(Math.round(S.bpm), n.x, n.y + 9, 14); }
+    else if (n.kind === 'skin') text('КОЖА', n.x, n.y, 10.5, '#2a0f1b');
+    else if (n.kind === 'stomach') {
+      const f = S.stomach.length, K = Math.min(26, f); for (let i = 0; i < K; i++) { const a = i * 2.4 + clock * 0.5, q = 5 + 21 * Math.sqrt(i / 26); circ(n.x + Math.cos(a) * q, n.y + Math.sin(a) * q, 3.2, col(S.stomach[f - 1 - i])); }
+      text('ЖЕЛУДОК ' + f, n.x, n.y - n.r - 9, 11, '#dcc4cf');
+    }
+    else if (n.kind === 'weapon') { text('БОЕВОЙ', n.x, n.y - 7, 9.5); for (let i = 0; i < D.organs.weapon.ammo; i++) circ(n.x - 11 + i * 11, n.y + 6, 4.2, n.ammo[i] ? col(n.ammo[i]) : '#0005'); }
+    else if (S.isCrafter(n)) {
+      const O = D.organs[n.kind]; text(n.kind === 'workshop' ? 'КОСТЬ' : 'ЯД', n.x, n.y - 8, 10.5, '#1a1016');
+      Object.keys(O.recipe).forEach((k, i) => { circ(n.x - 11 + i * 22, n.y + 6, 4.5, col(k), '#1a1016', 1); text(n.in[k] || 0, n.x - 2 + i * 22 - (i ? 0 : 1), n.y + 6.5, 10, '#1a1016'); });
+      if (n.busy) { g.beginPath(); g.arc(n.x, n.y, n.r + 4, -1.57, -1.57 + 6.28 * n.t / O.time); g.strokeStyle = col(O.makes); g.lineWidth = 3.5; g.stroke(); }
+    }
+    if (bad) text('!', n.x + n.r * 0.85, n.y - n.r * 0.85, 17, '#ffd23f');
+  }
+  function draw() {
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.restore();
+    battle(); g.save(); g.translate(0, BY); bodyShape();
+    line([[200, 108], [200, 200], [214, 280], [250, 300]], 9, '#432637'); line(D.gut.pts, 25, '#6b3a4d'); line(D.gut.pts, 19, '#40222f');
+    S.hands.forEach(h => { if (!h.node) { g.setLineDash([5, 5]); circ(h.x, h.y, 20, null, tool === 'weapon' ? '#fff' : '#8a5570', 2); g.setLineDash([]); text('кисть', h.x, h.y, 10.5, '#c9a5b5'); } });
+    for (const v of S.veins) { const on = sel && sel.v === v; line(v.pts, on ? 13 : 10, on ? '#fff' : v.jam ? '#5e2a35' : veinCol(v)); line(v.pts, 6.5, '#1c0d14'); }
+    for (const v of S.veins) for (const i of v.items) { const q = pointAt(v.pts, i.d); circ(q[0], q[1], i.s === 'spike' ? 5 : 4.2, col(i.s)); }
+    for (const i of S.gut) { const q = pointAt(D.gut.pts, i.d); circ(q[0], q[1] + Math.sin(i.id + clock * 5) * 3, 4.4, col(i.s)); }
+    text('отходы', 176, 555, 10.5, '#c9a5b5');
+    S.nodes.forEach(node);
+    if (sel && sel.v) circ(sel.x, sel.y, 7, '#fff');
+    if (drag && drag.moved && drag.n) {
+      const ok = S.maxOuts(drag.n) > 0, b = nodeAt(drag.cx, drag.cy, 14), c = b && b !== drag.n && S.canConnect(drag.n, b); line([[drag.n.x, drag.n.y], ...drag.pts.slice(1), [drag.cx, drag.cy]], 7, !ok ? '#777' : c ? (c.ok ? '#7dff9b' : '#ff5555') : '#ff7aa6');
+      if (ok) S.nodes.forEach(n => { if (n !== drag.n && S.canConnect(drag.n, n).ok) circ(n.x, n.y, n.r + 7, null, '#7dff9b', 2.5); });
+    }
+    if (tool && ghost) { const c = S.canPlace(tool, ghost[0], ghost[1]); circ(c.ok ? c.x : ghost[0], c.ok ? c.y : ghost[1], D.organs[tool].r, c.ok ? '#7dff9b88' : '#ff555588', c.ok ? '#7dff9b' : '#ff5555'); }
+    for (const f of fx) if (f.k === 'ring') { g.globalAlpha = 1 - f.t / f.T; circ(f.n.x, f.n.y, f.n.r + 26 * f.t / f.T, null, f.c, 3); g.globalAlpha = 1; }
+    g.restore();
+  }
+  function events() {
+    for (const e of S.ev) {
+      if (e.e === 'beat') { beatK = 1; snd(58, 0.13, 'sine', 0.16, 38); }
+      if (e.e === 'catch') { combo = comboT > 0 ? Math.min(12, combo + 1) : 0; comboT = 0.9; snd(330 * Math.pow(1.0595, combo), 0.07, 'sine', 0.035); }
+      if (e.e === 'made') { fx.push({ k: 'ring', n: e.n, c: '#fff', t: 0, T: 0.4 }); snd(520, 0.09, 'triangle', 0.05, 700); }
+      if (e.e === 'heal') fx.push({ k: 'ring', n: S.skin, c: '#7dff9b', t: 0, T: 0.5 });
+      if (e.e === 'punch') { fx.push({ k: 'punch', t: 0, T: 0.22 }); snd(110, 0.08, 'square', 0.04, 70); }
+      if (e.e === 'dash') { fx.push({ k: 'dash', x: e.x, t: 0, T: 0.4 }); snd(130, 0.12, 'square', 0.04, 60); }
+      if (e.e === 'shot') { fx.push({ k: 'shot', s: e.s, x: e.x, all: e.all, t: 0, T: 0.22 }); snd(e.s === 'spike' ? 760 : e.all ? 210 : 500, 0.12, 'sawtooth', 0.05, 120); }
+      if (e.e === 'hurt') { fx.push({ k: 'hurt', from: e.from, far: e.far, t: 0, T: 0.25 }); snd(90, 0.1, 'sawtooth', 0.04, 50); }
+      if (e.e === 'stage') { say('Мозг придумал: ' + D.organs[e.opens].name.toLowerCase() + '!'); msgT = 5; for (let i = 0; i < 3; i++) fx.push({ k: 'ring', n: S.brain, c: '#fff', t: -i * 0.2, T: 0.9 }); [0, 4, 7, 12].forEach((q, i) => setTimeout(() => snd(392 * Math.pow(1.0595, q), 0.3, 'triangle', 0.1), i * 110)); }
+    }
+    S.ev.length = 0;
+  }
+  let last = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; requestAnimationFrame(frame);
+    if (!paused && S.mode !== 'feast' && S.mode !== 'dead') { clock += dt * speed; for (let i = 0; i < speed; i++) S.step(dt); }
+    beatK = Math.max(0, beatK - dt * 4); comboT -= dt; msgT -= dt; fx.forEach(f => { f.t += dt; }); fx = fx.filter(f => f.t < f.T); events();
+    fx.forEach(f => { if (f.t < 0) f.t = Math.min(f.t, 0); });
+    if (S.mode !== shownMode) { shownMode = S.mode; if (S.mode === 'feast' || S.mode === 'dead') { sel = null; drag = null; tool = null; overlay(); } }
+    draw(); panel();
+  }
+  start(); resize(); requestAnimationFrame(frame);
+})();
+</script>
+</body></html>

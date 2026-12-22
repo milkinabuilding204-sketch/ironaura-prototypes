@@ -1,0 +1,266 @@
+{
+ "subs": {
+  "glucose": {
+   "name": "Глюкоза",
+   "color": "#ffd23f"
+  },
+  "fat": {
+   "name": "Жир",
+   "color": "#ff9a5c"
+  },
+  "protein": {
+   "name": "Белок",
+   "color": "#ff5c8a"
+  },
+  "calcium": {
+   "name": "Кальций",
+   "color": "#e8f1ff"
+  },
+  "spike": {
+   "name": "Костяной шип",
+   "color": "#8ff0ff"
+  },
+  "poison": {
+   "name": "Яд",
+   "color": "#8dff5a"
+  }
+ },
+ "vein": {
+  "speed": 62,
+  "gap": 20
+ },
+ "heart": {
+  "bpmMax": 72,
+  "bpmMin": 34,
+  "cap": 8,
+  "burn": 5.5
+ },
+ "brain": {
+  "cap": 8,
+  "burn": 5.5
+ },
+ "skin": {
+  "cap": 4,
+  "time": 1.2,
+  "heal": 5,
+  "hp": 100
+ },
+ "stomach": {
+  "cap": 90,
+  "every": 0.5,
+  "start": {
+   "glucose": 12,
+   "fat": 12,
+   "protein": 20,
+   "calcium": 24
+  }
+ },
+ "gut": {
+  "speed": 46,
+  "pts": [
+   [
+    250,
+    330
+   ],
+   [
+    292,
+    372
+   ],
+   [
+    292,
+    412
+   ],
+   [
+    112,
+    412
+   ],
+   [
+    112,
+    474
+   ],
+   [
+    288,
+    474
+   ],
+   [
+    288,
+    536
+   ],
+   [
+    150,
+    536
+   ]
+  ]
+ },
+ "villus": {
+  "cap": 4,
+  "time": 0.7,
+  "reach": 9,
+  "minGap": 34
+ },
+ "organs": {
+  "villus": {
+   "name": "Ворсинка",
+   "r": 13,
+   "desc": "Ловит в кишечнике одно вещество. Ставится на кишечник."
+  },
+  "weapon": {
+   "name": "Боевой орган",
+   "r": 22,
+   "desc": "Ставится в кисть. Стреляет тем, что доехало: кальцием слабо, шипом сильно, ядом по всем сразу.",
+   "ammo": 3,
+   "time": 0.75
+  },
+  "workshop": {
+   "name": "Костяная мастерская",
+   "r": 23,
+   "desc": "Кальций + белок = костяной шип.",
+   "recipe": {
+    "calcium": 1,
+    "protein": 1
+   },
+   "makes": "spike",
+   "time": 1.3,
+   "cap": 4,
+   "out": 3
+  },
+  "gland": {
+   "name": "Ядовитая железа",
+   "r": 23,
+   "desc": "Жир + белок = яд.",
+   "recipe": {
+    "fat": 1,
+    "protein": 1
+   },
+   "makes": "poison",
+   "time": 1.8,
+   "cap": 4,
+   "out": 3
+  }
+ },
+ "startUnlocked": [
+  "villus",
+  "weapon"
+ ],
+ "stages": [
+  {
+   "need": {
+    "protein": 12,
+    "calcium": 12
+   },
+   "opens": "workshop"
+  },
+  {
+   "need": {
+    "spike": 10,
+    "protein": 12,
+    "glucose": 8
+   },
+   "opens": "gland"
+  }
+ ],
+ "ammo": {
+  "calcium": {
+   "dmg": 6
+  },
+  "spike": {
+   "dmg": 20
+  },
+  "poison": {
+   "dmg": 4,
+   "all": true,
+   "dot": 2.2,
+   "dotTime": 4
+  }
+ },
+ "fist": {
+  "dmg": 4,
+  "time": 0.6,
+  "range": 46,
+  "hungry": 1.8
+ },
+ "enemies": {
+  "tech": {
+   "name": "Лаборант",
+   "hp": 12,
+   "dmg": 2,
+   "time": 1.1,
+   "speed": 34,
+   "range": 26,
+   "body": {
+    "glucose": 6,
+    "fat": 5,
+    "protein": 5,
+    "calcium": 4
+   }
+  },
+  "guard": {
+   "name": "Охранник",
+   "hp": 26,
+   "dmg": 4,
+   "time": 1.2,
+   "speed": 26,
+   "range": 28,
+   "body": {
+    "protein": 9,
+    "calcium": 8,
+    "fat": 4,
+    "glucose": 3
+   }
+  },
+  "soldier": {
+   "name": "Солдат",
+   "hp": 34,
+   "dmg": 4,
+   "time": 1.7,
+   "speed": 24,
+   "range": 150,
+   "body": {
+    "calcium": 10,
+    "protein": 8,
+    "fat": 4,
+    "glucose": 4
+   }
+  }
+ },
+ "waves": [
+  [
+   "tech",
+   "tech",
+   "tech"
+  ],
+  [
+   "tech",
+   "tech",
+   "guard",
+   "tech"
+  ],
+  [
+   "guard",
+   "tech",
+   "guard",
+   "tech"
+  ],
+  [
+   "guard",
+   "soldier",
+   "tech",
+   "guard",
+   "tech"
+  ],
+  [
+   "guard",
+   "guard",
+   "soldier",
+   "tech",
+   "soldier",
+   "tech"
+  ]
+ ],
+ "waveGrow": {
+  "hp": 1.13,
+  "dmg": 1.06,
+  "extraEvery": 1
+ },
+ "spawnEvery": 2.2
+}
